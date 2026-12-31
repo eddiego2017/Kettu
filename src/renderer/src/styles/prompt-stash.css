@@ -297,8 +297,7 @@
 }
 @container (max-width: 330px) {
   .kettu-composer:has(.ks-stash-trigger--save + .ks-stash-trigger[data-count]) .kettu-model-picker {
-    min-width: 56px;
-    min-width: calc-size(max-content, min(size, 56px));
+    min-width: calc-size(max-content, min(size, 88px));
   }
   .kettu-composer:has(.ks-stash-trigger--save + .ks-stash-trigger[data-count])
     :is(.ui-ccc__model-detail, .ui-mdpc__detail) {
