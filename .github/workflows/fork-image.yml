@@ -63,8 +63,9 @@ jobs:
         run: go test -race ./...
       - name: Test the plugin API
         run: pnpm test:plugin-api
+      # Runs the files that failed once more, on their own, and says so in the summary.
       - name: Run tests
-        run: pnpm test
+        run: node tools/fork/run-tests.mjs
 
   build:
     name: Build and package
