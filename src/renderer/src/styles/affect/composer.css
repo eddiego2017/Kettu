@@ -720,27 +720,23 @@ body[data-composer-menu-open] .kettu-toasts[data-toast-placement='bottom'] {
   color: var(--ui-ccc-faint);
 }
 /* Keep composer controls on a single clean row in narrow windows and split panes: the
-   option menus yield first, into one, then the model's name is cut down to a readable floor
-   (~118px, less on a phone), and only then the permission's. Neither side of the row gets
-   narrower than what it holds, or its buttons would lie over the other side's. The names stand in
-   grid tracks that may shrink to nothing, so a side's own minimum counts their floors and not
-   their whole text. */
+   option menus yield first, into one, then the permission's name goes, while the model picker
+   keeps a readable floor (~118px) for glyph + ~6 characters of model name + effort label. */
 .kettu-composer .ui-ccc__tools {
   min-width: 0;
 }
-.kettu-composer .ui-ccc__group {
-  min-width: auto;
+/* Narrower than its buttons, the row's start would lie under the stash. */
+.kettu-composer .ui-ccc__tools > .ui-ccc__group {
+  flex: none;
 }
 .kettu-composer .ui-ccc__swap {
-  flex: 0 9999 auto;
-  min-width: auto;
+  flex: 0 1 auto;
 }
 .kettu-composer .kettu-model-picker {
-  display: inline-grid;
+  display: inline-flex;
   flex: 0 1 auto;
-  grid-template-columns: minmax(0, max-content);
-  justify-content: end;
-  min-width: 118px;
+  justify-content: flex-end;
+  min-width: min(118px, 100%);
   min-width: calc-size(max-content, min(size, 118px));
   max-width: 100%;
 }
@@ -763,16 +759,13 @@ body[data-composer-menu-open] .kettu-toasts[data-toast-placement='bottom'] {
     clip-path: inset(50%);
   }
 }
-/* The permission's name shows down to a phone's narrowest split, over affectUI's own rule. */
+/* The permission's name shows whole or not at all, over affectUI's own rule. */
 .kettu-composer .ui-ccc__approval:not(.kettu-option) {
-  flex: 0 1 auto;
+  flex: none;
   width: auto;
-  min-width: calc-size(max-content, min(size, 84px));
   padding: 0 10px 0 8px;
 }
 .kettu-composer .ui-ccc__approval:not(.kettu-option) .ui-ccc__approval-face {
-  display: inline-grid;
-  grid-template-columns: auto minmax(0, max-content);
   min-width: 0;
 }
 .kettu-composer .ui-ccc__approval:not(.kettu-option) .ui-ccc__approval-text {
@@ -783,16 +776,24 @@ body[data-composer-menu-open] .kettu-toasts[data-toast-placement='bottom'] {
   clip-path: none;
   text-overflow: ellipsis;
 }
+/* The row has no room for the name (features/session/composer/permission-fit.tsx). */
+.kettu-composer[data-permission='icon']:not([data-options='measure'])
+  .ui-ccc__approval:not(.kettu-option) {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
+.kettu-composer[data-permission='icon']:not([data-options='measure'])
+  .ui-ccc__approval:not(.kettu-option)
+  .ui-ccc__approval-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
 /* The effort gives way to where the model comes from, which tells two models of one name apart, and
    that in turn to the name. */
 @container (max-width: 440px) {
-  .kettu-composer .kettu-model-picker {
-    min-width: 76px;
-    min-width: calc-size(max-content, min(size, 76px));
-  }
-  .kettu-composer .ui-mdpc__trigger > .kmp-prov {
-    min-width: 0;
-  }
   .kettu-composer :is(.ui-ccc__model-detail, .ui-mdpc__detail):has(~ .kmp-prov),
   .kettu-composer .kmp-prov ~ :is(.ui-ccc__model-detail, .ui-mdpc__detail) {
     display: none;
@@ -839,8 +840,16 @@ body[data-composer-menu-open] .kettu-toasts[data-toast-placement='bottom'] {
     }
   }
 }
+/* With the icon alone the start has nothing left to give, so a floor here would push Send out. */
+.kettu-composer[data-permission='icon'] .kettu-model-picker {
+  min-width: 0 !important;
+}
+/* Reduced motion gives every transition a duration, and a flex that eases is measured too early. */
+.kettu-composer :is(.ui-ccc__swap, .kettu-model-picker) {
+  transition: none;
+}
 /* Last, over the rules above: every name whole, to see whether the row has room for them. */
-.kettu-composer[data-options='measure']
+.kettu-composer:is([data-options='measure'], [data-permission='measure'])
   :is(.ui-ccc__group, .ui-ccc__swap, .ui-ccc__approval, .kettu-model-picker) {
   flex: none;
 }
