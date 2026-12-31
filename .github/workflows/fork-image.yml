@@ -1,0 +1,178 @@
+name: Fork image
+
+# Builds this fork's own daemon image from the next branch and pushes it to the fork's container
+# registry. The steps follow upstream's release.yml for Linux x64 and docker.yml's check; upstream's
+# own workflows are turned off in the fork and stay unedited, so merging a release does not conflict.
+on:
+  push:
+    branches: [next]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-image-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The upstream release next is based on; change it when a newer one is merged. The app expects a
+  # plain version, so the fork's build shows in the image's tag and labels.
+  KETTU_VERSION: 0.2.3
+
+jobs:
+  lint:
+    name: Lint and format
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts --prefer-offline
+      - name: Lint
+        run: pnpm lint
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+      # Runs even when the lint failed, so one run reports both.
+      - name: Check formatting
+        if: ${{ !cancelled() }}
+        run: pnpm format:check
+
+  test:
+    name: Test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: native/bridge/go.mod
+          cache-dependency-path: native/bridge/go.sum
+      - run: pnpm install --frozen-lockfile
+      - name: Test the protocol bridge helper
+        working-directory: native/bridge
+        run: go test -race ./...
+      - name: Test the plugin API
+        run: pnpm test:plugin-api
+      - name: Run tests
+        run: pnpm test
+
+  build:
+    name: Build and package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Set the version
+        run: npm pkg set "version=$KETTU_VERSION"
+      # As a release does: the day's prices, model data and harness versions, each of which keeps
+      # the committed list when it cannot be read.
+      - name: Update the price snapshot
+        run: node tools/usage/update-prices.mjs --if-changed
+      - name: Update the model data
+        run: node tools/usage/update-model-facts.mjs --if-changed
+      - name: Update the harness versions
+        run: node tools/harnesses/update-versions.mjs
+      # Not in the daemon's package, but the build lists their licenses in its notices.
+      - name: Fetch Cua Driver
+        run: node tools/install/cua-driver.mjs
+      - name: Fetch Remote Desktop's program
+        run: node tools/install/remote-desktop.mjs
+      - name: Typecheck
+        run: pnpm typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+      - name: Build
+        run: pnpm build:only
+        env:
+          MAIN_VITE_UPDATE_MODE: install
+          NODE_OPTIONS: --max-old-space-size=8192
+      - name: Fetch and build the device helpers
+        run: |
+          cargo --version
+          node tools/install/device-helpers.mjs
+          # The script only warns about a helper it could not build.
+          for helper in kettu-browser-host kettu-mcp-bridge scrcpy-server; do
+            test -x "out/helpers/$helper" || { echo "::error::$helper was not built"; exit 1; }
+          done
+      - name: Build glibc 2.28 node-pty for Linux
+        run: node tools/daemon/build-pty-linux.mjs --node-out "$RUNNER_TEMP/daemon-node"
+      - name: Package the daemon
+        run: node tools/daemon/package.mjs --out daemon-package --node "$RUNNER_TEMP/daemon-node"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: daemon-package
+          path: daemon-package/kettu-daemon-*
+          if-no-files-found: error
+          retention-days: 14
+
+  # The only job that may write packages; it runs no dependency's scripts.
+  image:
+    name: Image
+    needs: [lint, test, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/kettu
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/fork
+      - uses: actions/download-artifact@v8
+        with:
+          name: daemon-package
+          path: daemon-package
+      - name: Unpack the package
+        run: |
+          (cd daemon-package && sha256sum -c kettu-daemon-linux-x64.tar.gz.sha256)
+          mkdir -p context/kettu
+          tar -xzf daemon-package/kettu-daemon-linux-x64.tar.gz -C context/kettu --strip-components=1
+      - name: Build the image
+        run: |
+          tag="$IMAGE:$KETTU_VERSION-${GITHUB_SHA::12}"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          docker build --pull -f tools/fork/Dockerfile -t "$tag" \
+            --label "org.opencontainers.image.title=Kettu daemon (unofficial fork build)" \
+            --label "org.opencontainers.image.description=Unofficial build of the Kettu daemon from a fork" \
+            --label "org.opencontainers.image.licenses=AGPL-3.0-only" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$KETTU_VERSION" \
+            context
+      - name: Check the image
+        run: tools/fork/check-image.sh "$TAG" "$KETTU_VERSION"
+      # The very image that passed the check, from next alone.
+      - name: Push the image
+        if: github.ref == 'refs/heads/next'
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$TAG"
+          docker logout ghcr.io
+          digest="$(docker image inspect --format '{{join .RepoDigests "\n"}}' "$TAG" | grep "^$IMAGE@")"
+          {
+            echo "### Fork image"
+            echo
+            echo "- Tag: \`$TAG\`"
+            echo "- Digest: \`$digest\`"
+            echo "- Commit: \`$GITHUB_SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
