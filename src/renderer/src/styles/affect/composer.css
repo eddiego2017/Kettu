@@ -720,27 +720,19 @@ body[data-composer-menu-open] .kettu-toasts[data-toast-placement='bottom'] {
   color: var(--ui-ccc-faint);
 }
 /* Keep composer controls on a single clean row in narrow windows and split panes: the
-   option menus yield first, into one, then the model's name is cut down to a readable floor
-   (~118px, less on a phone), and only then the permission's. Neither side of the row gets
-   narrower than what it holds, or its buttons would lie over the other side's. The names stand in
-   grid tracks that may shrink to nothing, so a side's own minimum counts their floors and not
-   their whole text. */
+   option menus yield first, into one, then the permission's name is cut, while the model picker
+   keeps a readable floor (~118px) for glyph + ~6 characters of model name + effort label. */
 .kettu-composer .ui-ccc__tools {
   min-width: 0;
 }
-.kettu-composer .ui-ccc__group {
-  min-width: auto;
-}
 .kettu-composer .ui-ccc__swap {
-  flex: 0 9999 auto;
-  min-width: auto;
+  flex: 0 1 auto;
 }
 .kettu-composer .kettu-model-picker {
-  display: inline-grid;
+  display: inline-flex;
   flex: 0 1 auto;
-  grid-template-columns: minmax(0, max-content);
-  justify-content: end;
-  min-width: 118px;
+  justify-content: flex-end;
+  min-width: min(118px, 100%);
   min-width: calc-size(max-content, min(size, 118px));
   max-width: 100%;
 }
@@ -767,12 +759,10 @@ body[data-composer-menu-open] .kettu-toasts[data-toast-placement='bottom'] {
 .kettu-composer .ui-ccc__approval:not(.kettu-option) {
   flex: 0 1 auto;
   width: auto;
-  min-width: calc-size(max-content, min(size, 84px));
+  min-width: calc-size(max-content, min(size, 96px));
   padding: 0 10px 0 8px;
 }
 .kettu-composer .ui-ccc__approval:not(.kettu-option) .ui-ccc__approval-face {
-  display: inline-grid;
-  grid-template-columns: auto minmax(0, max-content);
   min-width: 0;
 }
 .kettu-composer .ui-ccc__approval:not(.kettu-option) .ui-ccc__approval-text {
@@ -786,10 +776,6 @@ body[data-composer-menu-open] .kettu-toasts[data-toast-placement='bottom'] {
 /* The effort gives way to where the model comes from, which tells two models of one name apart, and
    that in turn to the name. */
 @container (max-width: 440px) {
-  .kettu-composer .kettu-model-picker {
-    min-width: 76px;
-    min-width: calc-size(max-content, min(size, 76px));
-  }
   .kettu-composer :is(.ui-ccc__model-detail, .ui-mdpc__detail):has(~ .kmp-prov),
   .kettu-composer .kmp-prov ~ :is(.ui-ccc__model-detail, .ui-mdpc__detail) {
     display: none;
