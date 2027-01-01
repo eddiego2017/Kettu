@@ -14,7 +14,6 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { PermissionFit } from "@renderer/features/session/composer/permission-fit";
 import { useComposerMenuOpen } from "@renderer/lib/composer-menu-state";
 import { useProtectedContainer } from "@renderer/components/ui/protected-surface-context";
 import { useHostModalLayerId } from "@renderer/components/ui/top-layer-context";
@@ -599,7 +598,6 @@ export function ChatComposer({
         </button>
         )}
         {start}
-        <PermissionFit />
       </div>
 
       <div className="ui-ccc__swap">
