@@ -807,7 +807,7 @@ body[data-composer-menu-open] .kettu-toasts[data-toast-placement='bottom'] {
 }
 /* Touch's wider buttons leave the name no room on a phone, where the row would push Send out. */
 @media (pointer: coarse) {
-  @container (max-width: 380px) {
+  @container (max-width: 440px) {
     .kettu-composer .ui-ccc__approval:not(.kettu-option) {
       width: 28px;
       min-width: 28px;
