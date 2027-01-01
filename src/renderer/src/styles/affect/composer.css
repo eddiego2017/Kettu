@@ -790,9 +790,6 @@ body[data-composer-menu-open] .kettu-toasts[data-toast-placement='bottom'] {
     min-width: 76px;
     min-width: calc-size(max-content, min(size, 76px));
   }
-  .kettu-composer .ui-mdpc__trigger > .kmp-prov {
-    min-width: 0;
-  }
   .kettu-composer :is(.ui-ccc__model-detail, .ui-mdpc__detail):has(~ .kmp-prov),
   .kettu-composer .kmp-prov ~ :is(.ui-ccc__model-detail, .ui-mdpc__detail) {
     display: none;
